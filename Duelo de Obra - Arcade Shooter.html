@@ -1,0 +1,1924 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Duelo de Obra: ¡Pilsen vs. Manya!</title>
+    <!-- Tailwind CSS para diseño responsivo y moderno -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fuente Google Fonts: Inter y Russo One para títulos arcade -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=Russo+One&display=swap" rel="stylesheet">
+    <style>
+        /* Estilos personalizados: estética industrial de obra y cerveza Pilsen */
+        :root {
+            --bg-dark: #141210;
+            --surface-panel: #1E1B18;
+            --pilsen-green: #16A34A;
+            --beer-amber: #F59E0B;
+            --vest-yellow: #EAB308;
+            --hazard-red: #DC2626;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            background-image:
+                radial-gradient(circle at 20% 10%, rgba(22, 163, 74, 0.12), transparent 40%),
+                radial-gradient(circle at 80% 90%, rgba(234, 179, 8, 0.10), transparent 45%);
+            color: #F5F5F4;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .font-arcade {
+            font-family: 'Russo One', sans-serif;
+        }
+
+        /* Franja de seguridad industrial tipo obra */
+        .hazard-stripe {
+            height: 6px;
+            width: 100%;
+            background: repeating-linear-gradient(
+                -45deg,
+                #EAB308,
+                #EAB308 10px,
+                #1C1917 10px,
+                #1C1917 20px
+            );
+        }
+
+        /* Efectos de brillo temáticos (Pilsen, Ámbar/Chaleco, Peligro) */
+        .glow-pilsen {
+            box-shadow: 0 0 16px rgba(34, 197, 94, 0.4), inset 0 0 10px rgba(34, 197, 94, 0.15);
+        }
+        .glow-amber {
+            box-shadow: 0 0 16px rgba(234, 179, 8, 0.42), inset 0 0 10px rgba(245, 158, 11, 0.18);
+        }
+        .glow-hazard {
+            box-shadow: 0 0 18px rgba(220, 38, 38, 0.5);
+        }
+
+        /* Botones estilo industrial arcade */
+        .btn-arcade {
+            transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+        }
+        .btn-arcade:hover {
+            transform: translateY(-2px) scale(1.02);
+            filter: brightness(1.08);
+        }
+        .btn-arcade:active {
+            transform: translateY(1px) scale(0.98);
+        }
+
+        /* Contenedor del Canvas */
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: 0.75rem;
+            background: radial-gradient(circle at 50% 45%, #2A241E 0%, #141210 85%);
+        }
+
+        /* Animación de créditos de victoria */
+        @keyframes scrollCredits {
+            0% { transform: translateY(100%); }
+            100% { transform: translateY(-100%); }
+        }
+        .credits-track {
+            animation: scrollCredits 18s linear infinite;
+        }
+        .credits-container:hover .credits-track {
+            animation-play-state: paused;
+        }
+
+        /* Animación de pulso para fase intensa del jefe */
+        @keyframes ragePulse {
+            0%, 100% { box-shadow: 0 0 12px rgba(220, 38, 38, 0.6); }
+            50% { box-shadow: 0 0 26px rgba(234, 88, 12, 0.95); }
+        }
+        .boss-rage {
+            animation: ragePulse 0.8s ease-in-out infinite;
+        }
+
+        /* Scrollbar personalizada para overlays en pantallas pequeñas */
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(28, 25, 23, 0.7);
+            border-radius: 8px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(234, 179, 8, 0.45);
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col items-center justify-between p-2 sm:p-4">
+
+    <!-- ==================== HUD SUPERIOR (BARRAS DE VIDA) ==================== -->
+    <header class="w-full max-w-6xl bg-stone-900/95 border-2 border-amber-500/40 rounded-2xl shadow-xl overflow-hidden z-20">
+        <div class="hazard-stripe opacity-85"></div>
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-4 p-2.5 sm:p-3">
+
+            <!-- Vida del Jugador -->
+            <div class="w-full sm:w-[44%] flex items-center gap-3">
+                <div class="relative shrink-0">
+                    <img src="recursos/personaje.png" alt="Héroe de Obra" onerror="this.src='https://placehold.co/64x64/16A34A/FFFFFF?text=P1'" class="w-11 h-11 sm:w-14 sm:h-14 rounded-full object-cover border-2 border-emerald-500 glow-pilsen">
+                    <span class="absolute -bottom-1 -right-1 bg-emerald-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full border border-stone-900">P1</span>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <div class="flex justify-between items-baseline mb-1">
+                        <span class="font-arcade text-xs sm:text-sm text-emerald-400 tracking-wide truncate">HÉROE DE OBRA</span>
+                        <span id="player-hp-text" class="text-xs sm:text-sm font-bold text-stone-100 tabular-nums">100 / 100 HP</span>
+                    </div>
+                    <div class="w-full h-3.5 sm:h-4 bg-stone-800 rounded-full overflow-hidden border border-stone-600/80 p-0.5">
+                        <div id="player-hp-bar" class="h-full bg-gradient-to-r from-emerald-600 via-green-500 to-lime-400 rounded-full transition-all duration-200 ease-out" style="width: 100%;"></div>
+                    </div>
+                    <!-- Contador visual de munición (25 iniciales -> recarga 30) -->
+                    <div class="flex items-center justify-between gap-2 mt-1.5">
+                        <span class="text-[10px] font-bold text-amber-400 tracking-wider whitespace-nowrap">JARRAS</span>
+                        <div id="ammo-pips" class="flex-1 flex items-center gap-[2px] max-w-[280px]"></div>
+                        <span id="player-ammo-text" class="text-[10px] sm:text-xs font-black text-amber-400 tabular-nums whitespace-nowrap">25 / 25</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Marcador Central / VS -->
+            <div class="flex sm:flex-col items-center justify-center gap-2 sm:gap-0 px-2 shrink-0">
+                <span class="font-arcade text-base sm:text-lg text-amber-400 tracking-widest drop-shadow">VS</span>
+                <span id="timer-display" class="text-xs font-mono text-stone-400">00:00</span>
+            </div>
+
+            <!-- Vida del Enemigo (Jefe) -->
+            <div id="boss-hud-box" class="w-full sm:w-[44%] flex items-center flex-row-reverse sm:flex-row gap-3 rounded-xl p-0.5 transition-all">
+                <div class="flex-1 min-w-0">
+                    <div class="flex justify-between items-baseline mb-1">
+                        <span id="boss-hp-text" class="text-xs sm:text-sm font-bold text-stone-100 tabular-nums">300 / 300 HP</span>
+                        <div class="flex items-center gap-1.5">
+                            <span id="boss-phase-badge" class="hidden text-[10px] font-black bg-red-600 text-white px-1.5 py-0.5 rounded-md animate-pulse">MODO INTENSO</span>
+                            <span class="font-arcade text-xs sm:text-sm text-amber-400 tracking-wide truncate">EL JEFE DE OBRA</span>
+                        </div>
+                    </div>
+                    <div class="w-full h-3.5 sm:h-4 bg-stone-800 rounded-full overflow-hidden border border-stone-600/80 p-0.5">
+                        <div id="boss-hp-bar" class="h-full bg-gradient-to-r from-red-600 via-orange-500 to-amber-400 rounded-full transition-all duration-200 ease-out ml-auto" style="width: 100%;"></div>
+                    </div>
+                </div>
+                <div class="relative shrink-0">
+                    <img src="recursos/enemigo.png" alt="El Jefe de Obra" onerror="this.src='https://placehold.co/64x64/EAB308/141210?text=JEFE'" class="w-11 h-11 sm:w-14 sm:h-14 rounded-full object-cover border-2 border-amber-400 glow-amber">
+                    <span class="absolute -bottom-1 -left-1 bg-red-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full border border-stone-900">JEFE</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== ÁREA PRINCIPAL DEL JUEGO (CANVAS) ==================== -->
+    <main class="relative flex-1 w-full max-w-6xl my-2 sm:my-3 rounded-2xl border-2 border-amber-500/45 shadow-2xl overflow-hidden bg-[#141210]">
+        <!-- Canvas del juego -->
+        <canvas id="game-canvas"></canvas>
+
+        <!-- ==================== PANTALLA DE INICIO ==================== -->
+        <div id="start-screen" class="absolute inset-0 bg-[#141210]/90 backdrop-blur-md flex flex-col items-center justify-center p-4 sm:p-6 z-30 overflow-y-auto custom-scroll">
+            <div class="max-w-xl w-full bg-stone-900/95 border-2 border-amber-500/50 rounded-3xl overflow-hidden text-center glow-amber">
+                <div class="hazard-stripe"></div>
+                <div class="p-5 sm:p-7">
+                    <div class="inline-block bg-emerald-600/20 border border-emerald-500/50 text-emerald-300 text-xs font-bold uppercase tracking-widest px-3 py-1 rounded-full mb-2.5">
+                        Edición Obra | Duelo de Jefe
+                    </div>
+                    <h1 class="font-arcade text-3xl sm:text-5xl text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-amber-200 to-yellow-400 mb-2">
+                        DUELO DE OBRA
+                    </h1>
+                    <p class="text-stone-300 text-xs sm:text-sm mb-5">
+                        Equipa tu lanzador <span class="text-emerald-400 font-bold">Pilsen</span>, dispara jarras de espuma y derrota al <span class="text-amber-400 font-bold">Jefe de Obra</span> antes de que te alcance con sus <span class="text-orange-400 font-bold">"MANYA, YAAA!!!"</span>.
+                    </p>
+
+                    <!-- Vista previa de personajes -->
+                    <div class="flex items-center justify-center gap-4 sm:gap-8 mb-5">
+                        <div class="flex flex-col items-center">
+                            <img src="recursos/personaje.png" alt="Jugador" onerror="this.src='https://placehold.co/80x80/16A34A/FFFFFF?text=P1'" class="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover border-2 border-emerald-500 glow-pilsen mb-1.5">
+                            <span class="text-xs font-bold text-emerald-400">TÚ</span>
+                        </div>
+                        <span class="font-arcade text-2xl text-amber-400">VS</span>
+                        <div class="flex flex-col items-center">
+                            <img src="recursos/enemigo.png" alt="Jefe" onerror="this.src='https://placehold.co/80x80/EAB308/141210?text=JEFE'" class="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover border-2 border-amber-400 glow-amber mb-1.5">
+                            <span class="text-xs font-bold text-amber-400">EL JEFE</span>
+                        </div>
+                    </div>
+
+                    <!-- Controles -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left bg-stone-950/80 rounded-2xl p-3.5 border border-stone-800 mb-6 text-xs">
+                        <div class="flex items-center gap-2">
+                            <span class="bg-emerald-600/20 text-emerald-300 font-bold px-2 py-1 rounded-lg border border-emerald-500/40 shrink-0">WASD / FLECHAS</span>
+                            <span class="text-stone-300">Moverte (o con el puntero)</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="bg-amber-500/20 text-amber-300 font-bold px-2 py-1 rounded-lg border border-amber-500/40 shrink-0">ESPACIO / CLIC</span>
+                            <span class="text-stone-300">Disparar jarras (o Auto-disparo)</span>
+                        </div>
+                    </div>
+
+                    <button id="btn-start" class="btn-arcade w-full sm:w-auto px-10 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-green-700 text-white font-arcade text-xl tracking-wider shadow-lg shadow-emerald-900/50 border border-amber-300/60 cursor-pointer">
+                        A JUGAR
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== PANTALLA DE DERROTA ==================== -->
+        <div id="defeat-screen" class="hidden absolute inset-0 bg-[#141210]/94 backdrop-blur-md flex flex-col items-center justify-center p-4 z-30 overflow-y-auto custom-scroll">
+            <div class="max-w-md w-full bg-stone-900/95 border-2 border-red-600/70 rounded-3xl overflow-hidden text-center glow-hazard">
+                <div class="hazard-stripe"></div>
+                <div class="p-6 sm:p-8">
+                    <h2 class="font-arcade text-3xl sm:text-5xl text-red-500 mb-2">PERDIMOS</h2>
+                    <p class="text-stone-300 text-sm sm:text-base mb-5">
+                        El Jefe de Obra te superó con sus <span class="text-amber-400 font-bold">"MANYA, YAAA!!!"</span>. Vuelve a intentarlo.
+                    </p>
+
+                    <!-- Estadísticas de la partida -->
+                    <div class="grid grid-cols-3 gap-2 bg-stone-950/85 rounded-2xl p-3.5 border border-stone-800 mb-6">
+                        <div class="flex flex-col">
+                            <span class="text-[11px] text-stone-400 uppercase">Daño</span>
+                            <span id="defeat-damage" class="font-arcade text-lg text-emerald-400">0</span>
+                        </div>
+                        <div class="flex flex-col border-x border-stone-800">
+                            <span class="text-[11px] text-stone-400 uppercase">Aciertos</span>
+                            <span id="defeat-hits" class="font-arcade text-lg text-amber-400">0</span>
+                        </div>
+                        <div class="flex flex-col">
+                            <span class="text-[11px] text-stone-400 uppercase">Tiempo</span>
+                            <span id="defeat-time" class="font-arcade text-lg text-stone-100">00:00</span>
+                        </div>
+                    </div>
+
+                    <button id="btn-retry" class="btn-arcade w-full px-8 py-3.5 rounded-2xl bg-gradient-to-r from-red-600 to-orange-600 text-white font-arcade text-lg tracking-wider shadow-lg shadow-red-900/50 border border-amber-300/40 cursor-pointer">
+                        REINTENTAR
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== PANTALLA DE VICTORIA (IMAGEN 6 + CRÉDITOS) ==================== -->
+        <div id="victory-screen" class="hidden absolute inset-0 bg-[#141210]/95 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-5 z-30 overflow-y-auto custom-scroll">
+            <div class="max-w-4xl w-full bg-stone-900/95 border-2 border-amber-400/75 rounded-3xl overflow-hidden glow-amber">
+                <div class="hazard-stripe"></div>
+                <div class="p-4 sm:p-6">
+
+                    <!-- Cabecera de Victoria -->
+                    <div class="text-center mb-4">
+                        <span class="inline-block bg-emerald-600/20 border border-emerald-400/50 text-emerald-300 text-xs font-bold uppercase tracking-widest px-3 py-1 rounded-full mb-1.5">
+                            JEFE NOQUEADO
+                        </span>
+                        <h2 class="font-arcade text-2xl sm:text-4xl text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-300 to-emerald-400">
+                            VICTORIA - GANAMOS
+                        </h2>
+                    </div>
+
+                    <!-- Contenido Principal: Imagen 6 + Créditos -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 items-stretch mb-5">
+
+                        <!-- Columna Izquierda: Imagen 6 (Enemigo dormido en el bar) + Stats -->
+                        <div class="flex flex-col justify-between gap-3">
+                            <div class="relative rounded-2xl overflow-hidden border-2 border-amber-400/60 shadow-xl bg-black">
+                                <img src="recursos/victoria.jpeg" alt="El Jefe de Obra derrotado en la barra" onerror="this.src='https://placehold.co/600x400/1C1917/EAB308?text=JEFE+DERROTADO'" class="w-full h-48 sm:h-60 object-cover">
+                                <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent p-3 text-center">
+                                    <p class="text-xs sm:text-sm font-bold text-amber-300">El Jefe de Obra terminó rendido en la barra</p>
+                                </div>
+                            </div>
+
+                            <!-- Resumen de Estadísticas -->
+                            <div class="grid grid-cols-3 gap-2 bg-stone-950/85 rounded-2xl p-3 border border-stone-800 text-center">
+                                <div>
+                                    <span class="block text-[10px] text-stone-400 uppercase">Daño Total</span>
+                                    <span id="victory-damage" class="font-arcade text-base sm:text-lg text-emerald-400">300</span>
+                                </div>
+                                <div class="border-x border-stone-800">
+                                    <span class="block text-[10px] text-stone-400 uppercase">Jarras Acertadas</span>
+                                    <span id="victory-hits" class="font-arcade text-base sm:text-lg text-amber-400">0</span>
+                                </div>
+                                <div>
+                                    <span class="block text-[10px] text-stone-400 uppercase">Tiempo</span>
+                                    <span id="victory-time" class="font-arcade text-base sm:text-lg text-stone-100">00:00</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Columna Derecha: Créditos de Victoria estilo Cine/Arcade -->
+                        <div class="credits-container relative h-56 sm:h-auto min-h-[230px] bg-stone-950/90 rounded-2xl border border-emerald-500/40 overflow-hidden flex flex-col">
+                            <div class="bg-stone-900/95 border-b border-stone-800 py-2 px-4 text-center z-10">
+                                <span class="font-arcade text-xs sm:text-sm text-amber-400 tracking-widest">CRÉDITOS DE VICTORIA</span>
+                            </div>
+
+                            <div class="relative flex-1 overflow-hidden px-4">
+                                <!-- Degradados superior e inferior para efecto cine -->
+                                <div class="pointer-events-none absolute top-0 inset-x-0 h-8 bg-gradient-to-b from-stone-950 to-transparent z-10"></div>
+                                <div class="pointer-events-none absolute bottom-0 inset-x-0 h-8 bg-gradient-to-t from-stone-950 to-transparent z-10"></div>
+
+                                <div class="credits-track text-center space-y-5 py-6">
+                                    <div>
+                                        <p class="text-[11px] uppercase tracking-widest text-emerald-400 font-bold">Protagonista y Héroe de Obra</p>
+                                        <p class="font-arcade text-base text-stone-100">:EL PROTA :v</p>
+                                    </div>
+                                    <div>
+                                        <p class="text-[11px] uppercase tracking-widest text-green-400 font-bold">Arma Secreta Legendaria</p>
+                                        <p class="font-arcade text-base text-stone-100">Lanzador Pilsen Callao</p>
+                                    </div>
+                                    <div>
+                                        <p class="text-[11px] uppercase tracking-widest text-amber-400 font-bold">Municiones de Espuma Dorada</p>
+                                        <p class="font-arcade text-base text-stone-100">Jarras Heladas de Chopp</p>
+                                    </div>
+                                    <div>
+                                        <p class="text-[11px] uppercase tracking-widest text-orange-400 font-bold">Rival Derrotado (Descansando)</p>
+                                        <p class="font-arcade text-base text-stone-100">El Jefe de Obra "Manya, Yaaa!!!"</p>
+                                    </div>
+                                    <div>
+                                        <p class="text-[11px] uppercase tracking-widest text-yellow-400 font-bold">Campeones de la Partida</p>
+                                        <p class="font-arcade text-base text-amber-300">TÚ Y TODO EL EQUIPO GANADOR</p>
+                                    </div>
+                                    <div class="pt-3 border-t border-stone-800/80">
+                                        <p class="text-[11px] uppercase tracking-widest text-amber-400 font-bold">Desarrollo</p>
+                                        <p class="font-arcade text-lg text-emerald-400 tracking-wide mt-0.5">Desarrollado por DEVPOKER</p>
+                                    </div>
+                                    <div class="pt-1">
+                                        <p class="text-xs text-stone-400 italic">Gracias por jugar Duelo de Obra</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Botón Jugar de Nuevo -->
+                    <div class="text-center">
+                        <button id="btn-play-again" class="btn-arcade w-full sm:w-auto px-10 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 text-stone-950 font-arcade text-lg tracking-wider shadow-lg shadow-amber-900/40 border border-amber-200 cursor-pointer">
+                            JUGAR DE NUEVO
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- ==================== BARRA DE CONTROLES INFERIOR ==================== -->
+    <footer class="w-full max-w-6xl flex flex-wrap items-center justify-center sm:justify-between gap-2 sm:gap-4 bg-stone-900/95 border border-stone-700/90 rounded-2xl px-3.5 py-2 z-20">
+        <div class="hidden md:flex items-center gap-2 text-xs text-stone-400">
+            <span>Mueve con <strong class="text-stone-200">WASD / Flechas / Ratón</strong> | Dispara con <strong class="text-stone-200">Espacio / Clic</strong></span>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Botón Autodisparo -->
+            <button id="btn-autofire" class="btn-arcade px-4 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-600 text-xs sm:text-sm font-bold text-stone-200 cursor-pointer">
+                Auto-disparo: <strong id="autofire-label">OFF</strong>
+            </button>
+
+            <!-- Botón Sonido -->
+            <button id="btn-sound" class="btn-arcade px-4 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 border border-amber-500/60 text-xs sm:text-sm font-bold text-amber-300 cursor-pointer">
+                <span id="sound-label">Sonido: ON</span>
+            </button>
+
+            <!-- Botón Reiniciar -->
+            <button id="btn-restart-quick" class="btn-arcade px-4 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 border border-emerald-500/50 text-xs sm:text-sm font-bold text-emerald-300 cursor-pointer">
+                Reiniciar
+            </button>
+        </div>
+    </footer>
+
+    <!-- ==================== LÓGICA DEL JUEGO (JAVASCRIPT) ==================== -->
+    <script>
+        /**
+         * DUELO DE OBRA - ARCADE SHOOTER 2D
+         * Todas las imágenes se cargan automáticamente desde la carpeta local "recursos/".
+         */
+
+        // ==========================================
+        // 1. RUTAS DE IMÁGENES EN CARPETA "recursos/"
+        // ==========================================
+        const ASSET_PATHS = {
+            background:   'recursos/fondo.jpeg',        // Fondo de pantalla del escenario
+            player:       'recursos/personaje.png',     // Personaje del jugador (Imagen 1)
+            weapon:       'recursos/arma.png',          // Arma del jugador - Pilsen (Imagen 2)
+            playerBullet: 'recursos/bala_jugador.png',  // Bala del jugador - Jarra (Imagen 3)
+            boss:         'recursos/enemigo.png',       // Enemigo / Jefe (Imagen 4)
+            bossBullet:   'recursos/bala_enemigo.png',  // Bala del enemigo - MANYA YAAA (Imagen 5)
+            victory:      'recursos/victoria.jpeg',     // Enemigo derrotado al ganar (Imagen 6)
+            reloader:     'recursos/recarga.png'        // Imagen que camina y recarga +30 balas
+        };
+
+        const images = {};
+        const imageLoaded = {};
+
+        Object.entries(ASSET_PATHS).forEach(([key, src]) => {
+            const img = new Image();
+            imageLoaded[key] = false;
+            img.onload = () => {
+                imageLoaded[key] = true;
+            };
+            img.onerror = () => {
+                imageLoaded[key] = false;
+                console.warn(`Recurso no encontrado: ${src}`);
+            };
+            img.src = src;
+            images[key] = img;
+        });
+
+        // ==========================================
+        // 2. SISTEMA DE AUDIO SINTETIZADO (Web Audio API)
+        // ==========================================
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                try {
+                    if (!this.ctx) {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (AudioCtx) this.ctx = new AudioCtx();
+                    }
+                    if (this.ctx && this.ctx.state === 'suspended') {
+                        this.ctx.resume();
+                    }
+                } catch (err) {
+                    console.warn('Audio no disponible:', err);
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+
+            playPlayerShoot() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(520, now);
+                osc.frequency.exponentialRampToValueAtTime(180, now + 0.11);
+                gain.gain.setValueAtTime(0.16, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.12);
+            }
+
+            playBeerHit() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(260, now);
+                osc.frequency.exponentialRampToValueAtTime(680, now + 0.08);
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.1);
+            }
+
+            playBossShoot() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(210, now);
+                osc.frequency.exponentialRampToValueAtTime(95, now + 0.14);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            }
+
+            playPlayerHurt() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(140, now);
+                osc.frequency.linearRampToValueAtTime(55, now + 0.22);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.23);
+            }
+
+            playVictory() {
+                if (this.muted || !this.ctx) return;
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, idx) => {
+                    const now = this.ctx.currentTime + idx * 0.12;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.42);
+                });
+            }
+
+            playDefeat() {
+                if (this.muted || !this.ctx) return;
+                const notes = [330, 293.66, 261.63, 196];
+                notes.forEach((freq, idx) => {
+                    const now = this.ctx.currentTime + idx * 0.16;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(0.14, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.36);
+                });
+            }
+
+            playStep() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(115, now);
+                osc.frequency.exponentialRampToValueAtTime(42, now + 0.08);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.09);
+            }
+
+            playReloadComplete() {
+                if (this.muted || !this.ctx) return;
+                const notes = [440, 587.33, 880];
+                notes.forEach((freq, idx) => {
+                    const now = this.ctx.currentTime + idx * 0.08;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.3);
+                });
+            }
+        }
+
+        const sound = new SoundEngine();
+
+        // ==========================================
+        // 3. REFERENCIAS DOM Y CONFIGURACIÓN CANVAS
+        // ==========================================
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+
+        // HUD y Pantallas
+        const playerHpBar = document.getElementById('player-hp-bar');
+        const playerHpText = document.getElementById('player-hp-text');
+        const playerAmmoText = document.getElementById('player-ammo-text');
+        const ammoPips = document.getElementById('ammo-pips');
+        const bossHpBar = document.getElementById('boss-hp-bar');
+        const bossHpText = document.getElementById('boss-hp-text');
+        const bossPhaseBadge = document.getElementById('boss-phase-badge');
+        const bossHudBox = document.getElementById('boss-hud-box');
+        const timerDisplay = document.getElementById('timer-display');
+
+        const startScreen = document.getElementById('start-screen');
+        const defeatScreen = document.getElementById('defeat-screen');
+        const victoryScreen = document.getElementById('victory-screen');
+
+        // Botones
+        const btnStart = document.getElementById('btn-start');
+        const btnRetry = document.getElementById('btn-retry');
+        const btnPlayAgain = document.getElementById('btn-play-again');
+        const btnAutofire = document.getElementById('btn-autofire');
+        const autofireLabel = document.getElementById('autofire-label');
+        const btnSound = document.getElementById('btn-sound');
+        const soundLabel = document.getElementById('sound-label');
+        const btnRestartQuick = document.getElementById('btn-restart-quick');
+
+        // Dimensiones dinámicas del canvas
+        let W = 960;
+        let H = 540;
+
+        function resizeCanvas() {
+            const parent = canvas.parentElement;
+            if (!parent) return;
+            W = parent.clientWidth;
+            H = parent.clientHeight;
+            canvas.width = W;
+            canvas.height = H;
+
+            if (gameState.player) {
+                gameState.player.x = Math.min(Math.max(gameState.player.radius + 10, gameState.player.x), W * 0.46);
+                gameState.player.y = Math.min(Math.max(gameState.player.radius + 10, gameState.player.y), H - gameState.player.radius - 10);
+            }
+            if (gameState.boss) {
+                gameState.boss.x = Math.min(Math.max(W * 0.58, gameState.boss.x), W - gameState.boss.radius - 15);
+                gameState.boss.y = Math.min(Math.max(gameState.boss.radius + 15, gameState.boss.y), H - gameState.boss.radius - 15);
+            }
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // ==========================================
+        // 4. ESTADO DEL JUEGO Y ENTIDADES
+        // ==========================================
+        const RELOAD_CONFIG = {
+            initialAmmo: 25,   // Balas al iniciar la partida
+            refillAmount: 30,  // Balas que entrega el personaje de recarga
+            duration: 3.6,     // Duración total de la animación de recarga (segundos)
+            walkInEnd: 2.0,    // Fin de la caminata hacia el centro
+            deliverAt: 2.15,   // Instante en el que se recargan las 30 balas
+            exitStart: 2.95    // Inicio de la salida del personaje
+        };
+
+        const gameState = {
+            status: 'start', // 'start' | 'playing' | 'reloading' | 'victory' | 'defeat'
+            autoFire: false,
+            elapsedTime: 0,
+            damageDealt: 0,
+            shotsHit: 0,
+            screenShake: 0,
+            bgDarkness: 0.35, // Oscurecimiento sutil de asfalto sobre recursos/fondo.jpeg
+            player: null,
+            boss: null,
+            playerBullets: [],
+            bossBullets: [],
+            particles: [],
+            floatingTexts: [],
+            confetti: [],
+            bgStars: [],
+            reload: {
+                timer: 0,
+                delivered: false,
+                lastStep: -1,
+                dust: [],
+                sparkles: []
+            },
+            lastAmmoKey: ''
+        };
+
+        // Controles (teclado y ratón/táctil)
+        const keys = {};
+        const pointer = { active: false, down: false, x: 0, y: 0 };
+
+        // Partículas ambientales de espuma/polvo de obra si recursos/fondo.jpeg aún no existe
+        function initBackground() {
+            gameState.bgStars = [];
+            for (let i = 0; i < 55; i++) {
+                gameState.bgStars.push({
+                    x: Math.random() * W,
+                    y: Math.random() * H,
+                    size: Math.random() * 2.8 + 1,
+                    speed: Math.random() * 28 + 12,
+                    alpha: Math.random() * 0.28 + 0.08
+                });
+            }
+        }
+
+        // Reiniciar partida completa
+        function resetGame() {
+            const scale = Math.min(W / 960, H / 540);
+            const playerRadius = Math.max(26, Math.min(40, 36 * scale));
+            const bossRadius = Math.max(36, Math.min(58, 52 * scale));
+
+            gameState.elapsedTime = 0;
+            gameState.damageDealt = 0;
+            gameState.shotsHit = 0;
+            gameState.screenShake = 0;
+            gameState.playerBullets = [];
+            gameState.bossBullets = [];
+            gameState.particles = [];
+            gameState.floatingTexts = [];
+            gameState.confetti = [];
+            gameState.lastAmmoKey = '';
+            gameState.reload = {
+                timer: 0,
+                delivered: false,
+                lastStep: -1,
+                dust: [],
+                sparkles: []
+            };
+
+            gameState.player = {
+                x: W * 0.16,
+                y: H * 0.5,
+                radius: playerRadius,
+                speed: 360,
+                hp: 100,
+                maxHp: 100,
+                ammo: RELOAD_CONFIG.initialAmmo,
+                maxAmmo: RELOAD_CONFIG.initialAmmo,
+                shootCooldown: 0,
+                shootInterval: 0.24,
+                recoil: 0,
+                invulnTimer: 0,
+                hitFlash: 0
+            };
+
+            gameState.boss = {
+                x: W * 0.82,
+                y: H * 0.5,
+                radius: bossRadius,
+                hp: 300,
+                maxHp: 300,
+                vy: 155,
+                vx: 55,
+                shootCooldown: 1.0,
+                patternIndex: 0,
+                hitFlash: 0,
+                enraged: false
+            };
+
+            updateHUD();
+            startScreen.classList.add('hidden');
+            defeatScreen.classList.add('hidden');
+            victoryScreen.classList.add('hidden');
+            bossPhaseBadge.classList.add('hidden');
+            bossHudBox.classList.remove('boss-rage');
+
+            gameState.status = 'playing';
+        }
+
+        // ==========================================
+        // 5. UTILIDADES DE FORMATO Y HUD
+        // ==========================================
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60).toString().padStart(2, '0');
+            const secs = Math.floor(seconds % 60).toString().padStart(2, '0');
+            return `${mins}:${secs}`;
+        }
+
+        function updateHUD() {
+            const p = gameState.player;
+            const b = gameState.boss;
+            if (!p || !b) return;
+
+            const pPct = Math.max(0, (p.hp / p.maxHp) * 100);
+            playerHpBar.style.width = `${pPct}%`;
+            playerHpText.textContent = `${Math.max(0, Math.ceil(p.hp))} / ${p.maxHp} HP`;
+
+            // Actualizar contador visual de munición solo cuando cambia para evitar trabajo DOM innecesario
+            const ammoKey = `${p.ammo}/${p.maxAmmo}`;
+            if (gameState.lastAmmoKey !== ammoKey) {
+                gameState.lastAmmoKey = ammoKey;
+                const isLow = p.ammo <= 5;
+
+                if (playerAmmoText) {
+                    playerAmmoText.textContent = `${p.ammo} / ${p.maxAmmo}`;
+                    playerAmmoText.className = isLow
+                        ? 'text-[10px] sm:text-xs font-black text-red-400 tabular-nums whitespace-nowrap animate-pulse'
+                        : 'text-[10px] sm:text-xs font-black text-amber-400 tabular-nums whitespace-nowrap';
+                }
+
+                if (ammoPips) {
+                    ammoPips.innerHTML = '';
+                    for (let i = 0; i < p.maxAmmo; i++) {
+                        const pip = document.createElement('span');
+                        const filled = i < p.ammo;
+                        pip.className = filled
+                            ? (isLow
+                                ? 'h-1.5 sm:h-2 flex-1 min-w-[2px] rounded-full bg-red-600 shadow-[0_0_6px_rgba(220,38,38,0.85)]'
+                                : 'h-1.5 sm:h-2 flex-1 min-w-[2px] rounded-full bg-gradient-to-r from-amber-500 to-yellow-200')
+                            : 'h-1.5 sm:h-2 flex-1 min-w-[2px] rounded-full bg-stone-700/90';
+                        ammoPips.appendChild(pip);
+                    }
+                }
+            }
+
+            const bPct = Math.max(0, (b.hp / b.maxHp) * 100);
+            bossHpBar.style.width = `${bPct}%`;
+            bossHpText.textContent = `${Math.max(0, Math.ceil(b.hp))} / ${b.maxHp} HP`;
+
+            timerDisplay.textContent = formatTime(gameState.elapsedTime);
+        }
+
+        // ==========================================
+        // 6. PARTÍCULAS, TEXTOS FLOTANTES Y CONFETI
+        // ==========================================
+        function spawnParticles(x, y, color, count = 12, speed = 180) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const spd = (Math.random() * 0.7 + 0.3) * speed;
+                gameState.particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * spd,
+                    vy: Math.sin(angle) * spd,
+                    size: Math.random() * 4.5 + 2,
+                    color,
+                    life: Math.random() * 0.35 + 0.25,
+                    maxLife: 0.6
+                });
+            }
+        }
+
+        function spawnFloatingText(x, y, text, color = '#FACC15') {
+            gameState.floatingTexts.push({
+                x,
+                y,
+                text,
+                color,
+                vy: -60,
+                life: 0.75,
+                maxLife: 0.75
+            });
+        }
+
+        function spawnConfetti() {
+            // Paleta Pilsen / obra / cerveza
+            const colors = ['#16A34A', '#4ADE80', '#FACC15', '#F59E0B', '#EA580C', '#FEF3C7'];
+            for (let i = 0; i < 90; i++) {
+                gameState.confetti.push({
+                    x: Math.random() * W,
+                    y: Math.random() * -H * 0.6,
+                    vx: (Math.random() - 0.5) * 90,
+                    vy: Math.random() * 140 + 90,
+                    size: Math.random() * 7 + 4,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    rot: Math.random() * Math.PI * 2,
+                    vRot: (Math.random() - 0.5) * 8
+                });
+            }
+        }
+
+        // ==========================================
+        // 7. DISPAROS DEL JUGADOR Y DEL JEFE
+        // ==========================================
+        function startReloadSequence() {
+            if (gameState.status !== 'playing') return;
+            gameState.status = 'reloading';
+            gameState.reload = {
+                timer: 0,
+                delivered: false,
+                lastStep: -1,
+                dust: [],
+                sparkles: []
+            };
+            pointer.down = false;
+            updateHUD();
+        }
+
+        function spawnReloadDust(x, y) {
+            for (let i = 0; i < 6; i++) {
+                gameState.reload.dust.push({
+                    x: x + (Math.random() - 0.5) * 16,
+                    y: y - Math.random() * 6,
+                    vx: (Math.random() - 0.5) * 70,
+                    vy: -Math.random() * 35 - 10,
+                    size: Math.random() * 8 + 4,
+                    life: 0.45,
+                    maxLife: 0.45
+                });
+            }
+        }
+
+        function spawnReloadSparkles(cx, cy) {
+            const colors = ['#FACC15', '#FDE68A', '#22C55E', '#F59E0B', '#FEF3C7'];
+            for (let i = 0; i < 28; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const spd = Math.random() * 210 + 70;
+                gameState.reload.sparkles.push({
+                    x: cx,
+                    y: cy,
+                    vx: Math.cos(angle) * spd,
+                    vy: Math.sin(angle) * spd - 40,
+                    size: Math.random() * 6 + 3,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    life: 0.75,
+                    maxLife: 0.75
+                });
+            }
+        }
+
+        function getReloadPose(t) {
+            const baseH = Math.min(H * 0.72, W * 0.72, 410);
+            const img = images.reloader;
+            const aspect = (imageLoaded.reloader && img.naturalHeight > 0)
+                ? img.naturalWidth / img.naturalHeight
+                : 0.72;
+            const baseW = baseH * aspect;
+
+            let x = W * 0.5;
+            let footY = H * 0.88;
+            let scale = 1;
+            let bob = 0;
+            let tilt = 0;
+            let squashX = 1;
+            let squashY = 1;
+            let alpha = 1;
+            let walking = false;
+            let stepPhase = t * Math.PI * 3.8;
+
+            if (t < RELOAD_CONFIG.walkInEnd) {
+                // Caminando desde la izquierda hacia el frente/centro
+                const u = t / RELOAD_CONFIG.walkInEnd;
+                const ease = 1 - Math.pow(1 - u, 1.4);
+                x = W * 0.14 + (W * 0.5 - W * 0.14) * ease;
+                footY = H * 0.74 + (H * 0.89 - H * 0.74) * ease;
+                scale = 0.48 + 0.52 * ease;
+                walking = true;
+            } else if (t < RELOAD_CONFIG.exitStart) {
+                // Pausa triunfal al centro entregando las 30 balas
+                x = W * 0.5;
+                footY = H * 0.89;
+                scale = 1;
+                if (t >= RELOAD_CONFIG.deliverAt) {
+                    const dtPop = t - RELOAD_CONFIG.deliverAt;
+                    const pop = Math.exp(-dtPop * 7) * Math.sin(dtPop * 18) * 0.1;
+                    scale = 1 + pop;
+                    bob = Math.abs(Math.exp(-dtPop * 6) * Math.sin(dtPop * 14)) * 18;
+                }
+            } else {
+                // Salida rápida caminando hacia la derecha y desvaneciéndose
+                const u = (t - RELOAD_CONFIG.exitStart) / (RELOAD_CONFIG.duration - RELOAD_CONFIG.exitStart);
+                x = W * 0.5 + (W * 0.36) * u;
+                footY = H * 0.89 - H * 0.05 * u;
+                scale = 1 - 0.18 * u;
+                alpha = Math.max(0, 1 - u * u);
+                walking = true;
+            }
+
+            if (walking) {
+                bob = Math.abs(Math.sin(stepPhase)) * 22 * scale;
+                tilt = Math.sin(stepPhase) * 0.08;
+                squashX = 1 + Math.cos(stepPhase * 2) * 0.025;
+                squashY = 1 - Math.cos(stepPhase * 2) * 0.025;
+            }
+
+            return { x, footY, scale, bob, tilt, squashX, squashY, alpha, walking, stepPhase, baseW, baseH };
+        }
+
+        function updateReload(dt) {
+            const r = gameState.reload;
+            const p = gameState.player;
+            if (!r || !p) return;
+
+            r.timer += dt;
+            const pose = getReloadPose(r.timer);
+
+            // Efecto de polvo y sonido en cada pisada mientras camina
+            if (pose.walking) {
+                const currentStep = Math.floor(pose.stepPhase / Math.PI);
+                if (currentStep > r.lastStep) {
+                    r.lastStep = currentStep;
+                    const side = (currentStep % 2 === 0) ? -1 : 1;
+                    const drawW = pose.baseW * pose.scale;
+                    spawnReloadDust(pose.x + side * drawW * 0.16, pose.footY - 4);
+                    sound.playStep();
+                }
+            }
+
+            // Entrega efectiva de las 30 balas
+            if (!r.delivered && r.timer >= RELOAD_CONFIG.deliverAt) {
+                r.delivered = true;
+                p.ammo = RELOAD_CONFIG.refillAmount;
+                p.maxAmmo = RELOAD_CONFIG.refillAmount;
+                updateHUD();
+                spawnReloadSparkles(pose.x, pose.footY - pose.baseH * 0.52);
+                sound.playReloadComplete();
+            }
+
+            // Actualizar nubes de polvo de pisadas
+            for (let i = r.dust.length - 1; i >= 0; i--) {
+                const d = r.dust[i];
+                d.x += d.vx * dt;
+                d.y += d.vy * dt;
+                d.size += dt * 14;
+                d.life -= dt;
+                if (d.life <= 0) r.dust.splice(i, 1);
+            }
+
+            // Actualizar destellos dorados al recargar
+            for (let i = r.sparkles.length - 1; i >= 0; i--) {
+                const s = r.sparkles[i];
+                s.x += s.vx * dt;
+                s.y += s.vy * dt;
+                s.vy += 260 * dt;
+                s.life -= dt;
+                if (s.life <= 0) r.sparkles.splice(i, 1);
+            }
+
+            // Al terminar la escena, reanudar el combate
+            if (r.timer >= RELOAD_CONFIG.duration) {
+                gameState.status = 'playing';
+                p.invulnTimer = 0.85; // Breve margen al reanudar la acción
+                p.shootCooldown = 0.24;
+                spawnFloatingText(p.x, p.y - p.radius - 18, '+30 BALAS!', '#FACC15');
+            }
+        }
+
+        function firePlayerBullet() {
+            const p = gameState.player;
+            if (!p || gameState.status !== 'playing' || p.shootCooldown > 0) return;
+
+            if (p.ammo <= 0) {
+                startReloadSequence();
+                return;
+            }
+
+            p.ammo -= 1;
+            p.shootCooldown = p.shootInterval;
+            p.recoil = 12;
+
+            // Punto de salida ajustado a la boquilla del arma agrandada
+            const startX = p.x + p.radius * 2.2;
+            const startY = p.y + 6;
+
+            gameState.playerBullets.push({
+                x: startX,
+                y: startY,
+                vx: 680,
+                vy: 0,
+                radius: 18,
+                damage: 12,
+                rotation: 0
+            });
+
+            spawnParticles(startX, startY, '#FDE68A', 5, 110);
+            sound.playPlayerShoot();
+            updateHUD();
+
+            // Al agotarse la última bala, pausar todo y lanzar la escena de recarga
+            if (p.ammo <= 0) {
+                startReloadSequence();
+            }
+        }
+
+        function fireBossBullet() {
+            const b = gameState.boss;
+            const p = gameState.player;
+            if (!b || !p || gameState.status !== 'playing') return;
+
+            const originX = b.x - b.radius * 0.65;
+            const originY = b.y;
+            const baseAngle = Math.atan2(p.y - originY, p.x - originX);
+            const speed = b.enraged ? 360 : 285;
+            const radius = b.enraged ? 21 : 19;
+
+            // Alterna entre disparo dirigido y abanico según el patrón y la fase del jefe
+            if (b.patternIndex % 3 === 1) {
+                const spreadAngles = b.enraged
+                    ? [-0.36, -0.18, 0, 0.18, 0.36]
+                    : [-0.22, 0, 0.22];
+                spreadAngles.forEach(offset => {
+                    const angle = baseAngle + offset;
+                    gameState.bossBullets.push({
+                        x: originX,
+                        y: originY,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        radius,
+                        damage: b.enraged ? 14 : 11,
+                        pulse: Math.random() * Math.PI * 2
+                    });
+                });
+            } else {
+                const shots = b.enraged ? [-0.08, 0.08] : [0];
+                shots.forEach(offset => {
+                    const angle = baseAngle + offset;
+                    gameState.bossBullets.push({
+                        x: originX,
+                        y: originY,
+                        vx: Math.cos(angle) * (speed * 1.1),
+                        vy: Math.sin(angle) * (speed * 1.1),
+                        radius,
+                        damage: b.enraged ? 16 : 12,
+                        pulse: Math.random() * Math.PI * 2
+                    });
+                });
+            }
+
+            b.patternIndex += 1;
+            b.shootCooldown = b.enraged ? 0.78 : 1.18;
+            spawnParticles(originX, originY, '#EA580C', 6, 120);
+            sound.playBossShoot();
+        }
+
+        function triggerVictory() {
+            gameState.status = 'victory';
+            sound.playVictory();
+            spawnConfetti();
+
+            const dmgEl = document.getElementById('victory-damage');
+            const hitsEl = document.getElementById('victory-hits');
+            const timeEl = document.getElementById('victory-time');
+            if (dmgEl) dmgEl.textContent = Math.round(gameState.damageDealt);
+            if (hitsEl) hitsEl.textContent = gameState.shotsHit;
+            if (timeEl) timeEl.textContent = formatTime(gameState.elapsedTime);
+
+            victoryScreen.classList.remove('hidden');
+        }
+
+        function triggerDefeat() {
+            gameState.status = 'defeat';
+            sound.playDefeat();
+
+            const dmgEl = document.getElementById('defeat-damage');
+            const hitsEl = document.getElementById('defeat-hits');
+            const timeEl = document.getElementById('defeat-time');
+            if (dmgEl) dmgEl.textContent = Math.round(gameState.damageDealt);
+            if (hitsEl) hitsEl.textContent = gameState.shotsHit;
+            if (timeEl) timeEl.textContent = formatTime(gameState.elapsedTime);
+
+            defeatScreen.classList.remove('hidden');
+        }
+
+        // ==========================================
+        // 8. ACTUALIZACIÓN DE LÓGICA (UPDATE LOOP)
+        // ==========================================
+        function update(dt) {
+            // Mientras el personaje camina y recarga las 30 balas, todo el juego queda en pausa
+            if (gameState.status === 'reloading') {
+                updateReload(dt);
+                return;
+            }
+
+            // Partículas ambientales ascendentes (respaldo si aún no hay fondo.jpeg)
+            for (let i = 0; i < gameState.bgStars.length; i++) {
+                const s = gameState.bgStars[i];
+                s.y -= s.speed * dt;
+                if (s.y < -s.size) {
+                    s.y = H + s.size;
+                    s.x = Math.random() * W;
+                }
+            }
+
+            // Reducir vibración de pantalla gradualmente
+            if (gameState.screenShake > 0) {
+                gameState.screenShake = Math.max(0, gameState.screenShake - dt * 38);
+            }
+
+            // Actualizar partículas de impacto
+            for (let i = gameState.particles.length - 1; i >= 0; i--) {
+                const pt = gameState.particles[i];
+                pt.x += pt.vx * dt;
+                pt.y += pt.vy * dt;
+                pt.vx *= 0.94;
+                pt.vy *= 0.94;
+                pt.life -= dt;
+                if (pt.life <= 0) gameState.particles.splice(i, 1);
+            }
+
+            // Actualizar textos flotantes de daño / estado
+            for (let i = gameState.floatingTexts.length - 1; i >= 0; i--) {
+                const ft = gameState.floatingTexts[i];
+                ft.y += ft.vy * dt;
+                ft.life -= dt;
+                if (ft.life <= 0) gameState.floatingTexts.splice(i, 1);
+            }
+
+            // Actualizar confeti en la pantalla de victoria
+            for (let i = gameState.confetti.length - 1; i >= 0; i--) {
+                const c = gameState.confetti[i];
+                c.x += c.vx * dt;
+                c.y += c.vy * dt;
+                c.rot += c.vRot * dt;
+                if (c.y > H + 20) {
+                    if (gameState.status === 'victory') {
+                        c.y = -20;
+                        c.x = Math.random() * W;
+                    } else {
+                        gameState.confetti.splice(i, 1);
+                    }
+                }
+            }
+
+            if (gameState.status !== 'playing') return;
+
+            const p = gameState.player;
+            const b = gameState.boss;
+            if (!p || !b) return;
+
+            gameState.elapsedTime += dt;
+
+            // Temporizadores del jugador
+            if (p.shootCooldown > 0) p.shootCooldown = Math.max(0, p.shootCooldown - dt);
+            if (p.recoil > 0) p.recoil = Math.max(0, p.recoil - dt * 65);
+            if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+            if (p.hitFlash > 0) p.hitFlash = Math.max(0, p.hitFlash - dt);
+
+            // Movimiento del jugador por teclado (WASD o flechas)
+            let mx = 0;
+            let my = 0;
+            if (keys['KeyW'] || keys['ArrowUp']) my -= 1;
+            if (keys['KeyS'] || keys['ArrowDown']) my += 1;
+            if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+            if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+
+            if (mx !== 0 || my !== 0) {
+                const len = Math.hypot(mx, my);
+                p.x += (mx / len) * p.speed * dt;
+                p.y += (my / len) * p.speed * dt;
+                // Desactiva el seguimiento del puntero mientras se usan teclas de movimiento
+                pointer.active = false;
+            } else if (pointer.active) {
+                // Seguimiento automático al puntero del mouse o arrastre táctil
+                const dx = pointer.x - p.x;
+                const dy = pointer.y - p.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist > 1) {
+                    const lerpFactor = Math.min(1, dt * 14);
+                    p.x += dx * lerpFactor;
+                    p.y += dy * lerpFactor;
+                }
+            }
+
+            // Mantener al jugador dentro de su zona izquierda
+            p.x = Math.min(Math.max(p.radius + 10, p.x), W * 0.46);
+            p.y = Math.min(Math.max(p.radius + 10, p.y), H - p.radius - 10);
+
+            // Disparar si mantiene Espacio, clic/toque o Auto-disparo activo
+            if (keys['Space'] || pointer.down || gameState.autoFire) {
+                firePlayerBullet();
+                if (gameState.status !== 'playing') return;
+            }
+
+            // Fase intensa del jefe al bajar del 50% de vida
+            if (!b.enraged && b.hp <= b.maxHp * 0.5) {
+                b.enraged = true;
+                b.vy *= 1.32;
+                b.vx *= 1.25;
+                bossPhaseBadge.classList.remove('hidden');
+                bossHudBox.classList.add('boss-rage');
+                spawnFloatingText(b.x, b.y - b.radius - 20, 'MODO INTENSO', '#EA580C');
+            }
+
+            // Movimiento del jefe dentro del sector derecho
+            if (b.hitFlash > 0) b.hitFlash = Math.max(0, b.hitFlash - dt);
+            b.x += b.vx * dt;
+            b.y += b.vy * dt;
+
+            const bossMinX = W * 0.58;
+            const bossMaxX = W - b.radius - 15;
+            const bossMinY = b.radius + 15;
+            const bossMaxY = H - b.radius - 15;
+
+            if (b.x < bossMinX) {
+                b.x = bossMinX;
+                b.vx = Math.abs(b.vx);
+            } else if (b.x > bossMaxX) {
+                b.x = bossMaxX;
+                b.vx = -Math.abs(b.vx);
+            }
+
+            if (b.y < bossMinY) {
+                b.y = bossMinY;
+                b.vy = Math.abs(b.vy);
+            } else if (b.y > bossMaxY) {
+                b.y = bossMaxY;
+                b.vy = -Math.abs(b.vy);
+            }
+
+            // Ataques del jefe
+            b.shootCooldown -= dt;
+            if (b.shootCooldown <= 0) {
+                fireBossBullet();
+            }
+
+            // Actualizar balas del jugador y colisión contra el jefe
+            for (let i = gameState.playerBullets.length - 1; i >= 0; i--) {
+                const bullet = gameState.playerBullets[i];
+                bullet.x += bullet.vx * dt;
+                bullet.y += bullet.vy * dt;
+                bullet.rotation = Math.sin(gameState.elapsedTime * 14 + i) * 0.14;
+
+                if (bullet.x - bullet.radius > W + 40) {
+                    gameState.playerBullets.splice(i, 1);
+                    continue;
+                }
+
+                const dist = Math.hypot(bullet.x - b.x, bullet.y - b.y);
+                if (dist < bullet.radius + b.radius) {
+                    b.hp = Math.max(0, b.hp - bullet.damage);
+                    b.hitFlash = 0.14;
+                    gameState.damageDealt += bullet.damage;
+                    gameState.shotsHit += 1;
+                    spawnParticles(bullet.x, bullet.y, '#FACC15', 10, 175);
+                    spawnFloatingText(bullet.x, bullet.y - 12, `-${bullet.damage}`, '#FDE68A');
+                    sound.playBeerHit();
+                    gameState.playerBullets.splice(i, 1);
+
+                    if (b.hp <= 0) {
+                        spawnParticles(b.x, b.y, '#FACC15', 30, 260);
+                        updateHUD();
+                        triggerVictory();
+                        return;
+                    }
+                }
+            }
+
+            // Actualizar balas del jefe y colisión contra el jugador
+            for (let i = gameState.bossBullets.length - 1; i >= 0; i--) {
+                const bullet = gameState.bossBullets[i];
+                bullet.x += bullet.vx * dt;
+                bullet.y += bullet.vy * dt;
+                bullet.pulse += dt * 10;
+
+                if (bullet.x + bullet.radius < -50 || bullet.x - bullet.radius > W + 50 ||
+                    bullet.y + bullet.radius < -50 || bullet.y - bullet.radius > H + 50) {
+                    gameState.bossBullets.splice(i, 1);
+                    continue;
+                }
+
+                const dist = Math.hypot(bullet.x - p.x, bullet.y - p.y);
+                if (p.invulnTimer <= 0 && dist < bullet.radius + p.radius * 0.85) {
+                    p.hp = Math.max(0, p.hp - bullet.damage);
+                    p.invulnTimer = 0.55;
+                    p.hitFlash = 0.25;
+                    gameState.screenShake = 12;
+                    spawnParticles(p.x, p.y, '#DC2626', 14, 210);
+                    spawnFloatingText(p.x, p.y - p.radius - 10, `-${bullet.damage}`, '#F87171');
+                    sound.playPlayerHurt();
+                    gameState.bossBullets.splice(i, 1);
+
+                    if (p.hp <= 0) {
+                        updateHUD();
+                        triggerDefeat();
+                        return;
+                    }
+                }
+            }
+
+            updateHUD();
+        }
+
+        // ==========================================
+        // 9. RENDERIZADO (CANVAS)
+        // ==========================================
+        function drawBackground() {
+            if (imageLoaded.background && images.background.naturalWidth > 0 && W > 0 && H > 0) {
+                // Ajuste en modo cover sin deformar la imagen de fondo
+                const img = images.background;
+                const imgRatio = img.naturalWidth / img.naturalHeight;
+                const canvasRatio = W / H;
+                let drawW = W;
+                let drawH = H;
+                let offsetX = 0;
+                let offsetY = 0;
+
+                if (imgRatio > canvasRatio) {
+                    drawW = H * imgRatio;
+                    offsetX = (W - drawW) / 2;
+                } else {
+                    drawH = W / imgRatio;
+                    offsetY = (H - drawH) / 2;
+                }
+
+                ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+                ctx.fillStyle = `rgba(20, 18, 16, ${gameState.bgDarkness})`;
+                ctx.fillRect(0, 0, W, H);
+            } else {
+                // Fondo industrial cálido con cuadrícula de plano si recursos/fondo.jpeg aún no está cargado
+                const grad = ctx.createRadialGradient(W * 0.5, H * 0.45, 40, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
+                grad.addColorStop(0, '#2B241E');
+                grad.addColorStop(1, '#141210');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, W, H);
+
+                ctx.save();
+                ctx.strokeStyle = 'rgba(234, 179, 8, 0.06)';
+                ctx.lineWidth = 1;
+                const gridSize = 48;
+                for (let x = 0; x < W; x += gridSize) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, H);
+                    ctx.stroke();
+                }
+                for (let y = 0; y < H; y += gridSize) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(W, y);
+                    ctx.stroke();
+                }
+                ctx.restore();
+
+                gameState.bgStars.forEach(s => {
+                    ctx.fillStyle = `rgba(253, 230, 138, ${s.alpha})`;
+                    ctx.beginPath();
+                    ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            }
+
+            // Línea divisoria tipo señalización de obra entre la zona del jugador y la del jefe
+            ctx.save();
+            ctx.strokeStyle = 'rgba(234, 179, 8, 0.25)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([12, 12]);
+            ctx.beginPath();
+            ctx.moveTo(W * 0.5, 16);
+            ctx.lineTo(W * 0.5, H - 16);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawCircularSprite(img, isLoaded, x, y, radius, borderColor, glowColor, fallbackText, hitFlash) {
+            ctx.save();
+            ctx.shadowColor = glowColor;
+            ctx.shadowBlur = 18;
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            ctx.fillStyle = '#1C1917';
+            ctx.fill();
+
+            ctx.save();
+            ctx.clip();
+            if (isLoaded && img.naturalWidth > 0 && img.naturalHeight > 0) {
+                const imgRatio = img.naturalWidth / img.naturalHeight;
+                let drawW = radius * 2;
+                let drawH = radius * 2;
+                if (imgRatio > 1) {
+                    drawW = drawH * imgRatio;
+                } else {
+                    drawH = drawW / imgRatio;
+                }
+                ctx.drawImage(img, x - drawW / 2, y - drawH / 2, drawW, drawH);
+            } else {
+                ctx.fillStyle = borderColor;
+                ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+                ctx.fillStyle = '#141210';
+                ctx.font = `bold ${Math.round(radius * 0.5)}px "Russo One", sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(fallbackText, x, y);
+            }
+
+            if (hitFlash > 0) {
+                ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(0.65, hitFlash * 4)})`;
+                ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+            }
+            ctx.restore();
+
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = borderColor;
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawPlayerAndWeapon() {
+            const p = gameState.player;
+            if (!p) return;
+
+            ctx.save();
+            if (p.invulnTimer > 0 && Math.floor(performance.now() / 65) % 2 === 0) {
+                ctx.globalAlpha = 0.55;
+            }
+
+            // Sprite circular del jugador (borde verde Pilsen)
+            drawCircularSprite(
+                images.player,
+                imageLoaded.player,
+                p.x,
+                p.y,
+                p.radius,
+                '#22C55E',
+                'rgba(34, 197, 94, 0.72)',
+                'P1',
+                p.hitFlash
+            );
+
+            // Arma agrandada (botella Pilsen apuntando hacia la derecha con retroceso)
+            const weaponLength = p.radius * 1.95;
+            const imgW = images.weapon;
+            const aspect = (imageLoaded.weapon && imgW.naturalHeight > 0)
+                ? imgW.naturalWidth / imgW.naturalHeight
+                : 0.36;
+            const weaponThickness = weaponLength * Math.max(0.28, Math.min(0.65, aspect));
+
+            ctx.save();
+            ctx.translate(p.x + p.radius * 0.45 - p.recoil, p.y + 6);
+            ctx.rotate(Math.PI / 2);
+
+            if (imageLoaded.weapon && imgW.naturalWidth > 0) {
+                ctx.shadowColor = 'rgba(22, 163, 74, 0.65)';
+                ctx.shadowBlur = 14;
+                ctx.drawImage(imgW, -weaponThickness / 2, -weaponLength, weaponThickness, weaponLength);
+            } else {
+                // Botella de respaldo si recursos/arma.png aún no existe
+                ctx.fillStyle = '#16A34A';
+                ctx.beginPath();
+                ctx.roundRect(-weaponThickness * 0.45, -weaponLength * 0.72, weaponThickness * 0.9, weaponLength * 0.72, 6);
+                ctx.fill();
+                ctx.fillStyle = '#15803D';
+                ctx.fillRect(-weaponThickness * 0.2, -weaponLength, weaponThickness * 0.4, weaponLength * 0.32);
+                ctx.fillStyle = '#FACC15';
+                ctx.fillRect(-weaponThickness * 0.22, -weaponLength * 1.02, weaponThickness * 0.44, 5);
+            }
+            ctx.restore();
+
+            ctx.restore();
+        }
+
+        function drawBoss() {
+            const b = gameState.boss;
+            if (!b) return;
+
+            ctx.save();
+            if (b.enraged) {
+                const aura = 8 + Math.sin(performance.now() * 0.014) * 5;
+                ctx.strokeStyle = 'rgba(220, 38, 38, 0.55)';
+                ctx.lineWidth = 6;
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.radius + aura, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            drawCircularSprite(
+                images.boss,
+                imageLoaded.boss,
+                b.x,
+                b.y,
+                b.radius,
+                b.enraged ? '#DC2626' : '#EAB308',
+                b.enraged ? 'rgba(220, 38, 38, 0.85)' : 'rgba(234, 179, 8, 0.72)',
+                'JEFE',
+                b.hitFlash
+            );
+            ctx.restore();
+        }
+
+        function drawBullets() {
+            // Balas del jugador (jarras de cerveza)
+            gameState.playerBullets.forEach(bullet => {
+                ctx.save();
+                ctx.translate(bullet.x, bullet.y);
+                ctx.rotate(bullet.rotation || 0);
+                ctx.shadowColor = 'rgba(245, 158, 11, 0.85)';
+                ctx.shadowBlur = 12;
+
+                if (imageLoaded.playerBullet && images.playerBullet.naturalWidth > 0) {
+                    const img = images.playerBullet;
+                    const drawH = bullet.radius * 2.55;
+                    const drawW = drawH * (img.naturalWidth / img.naturalHeight);
+                    ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+                } else {
+                    ctx.fillStyle = '#F59E0B';
+                    ctx.beginPath();
+                    ctx.roundRect(-bullet.radius * 0.7, -bullet.radius * 0.9, bullet.radius * 1.4, bullet.radius * 1.8, 5);
+                    ctx.fill();
+                    ctx.fillStyle = '#FEF3C7';
+                    ctx.fillRect(-bullet.radius * 0.7, -bullet.radius * 0.9, bullet.radius * 1.4, bullet.radius * 0.5);
+                }
+                ctx.restore();
+            });
+
+            // Balas del jefe ("MANYA, YAAA!!!")
+            gameState.bossBullets.forEach(bullet => {
+                ctx.save();
+                const scalePulse = 1 + Math.sin(bullet.pulse || 0) * 0.08;
+                ctx.translate(bullet.x, bullet.y);
+                ctx.scale(scalePulse, scalePulse);
+                ctx.shadowColor = 'rgba(234, 88, 12, 0.85)';
+                ctx.shadowBlur = 12;
+
+                if (imageLoaded.bossBullet && images.bossBullet.naturalWidth > 0) {
+                    const img = images.bossBullet;
+                    const drawW = bullet.radius * 2.7;
+                    const drawH = drawW * (img.naturalHeight / img.naturalWidth);
+                    ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+                } else {
+                    ctx.fillStyle = '#FACC15';
+                    ctx.strokeStyle = '#9A3412';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, bullet.radius * 1.45, bullet.radius * 0.95, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.fillStyle = '#DC2626';
+                    ctx.font = `bold ${Math.round(bullet.radius * 0.58)}px "Russo One", sans-serif`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('MANYA!', 0, 1);
+                }
+                ctx.restore();
+            });
+        }
+
+        function drawEffects() {
+            // Partículas
+            gameState.particles.forEach(pt => {
+                const alpha = Math.max(0, pt.life / pt.maxLife);
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = pt.color;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // Textos flotantes
+            gameState.floatingTexts.forEach(ft => {
+                const alpha = Math.max(0, ft.life / ft.maxLife);
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.font = 'bold 18px "Russo One", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.lineWidth = 4;
+                ctx.strokeStyle = '#141210';
+                ctx.strokeText(ft.text, ft.x, ft.y);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            });
+
+            // Confeti de victoria
+            gameState.confetti.forEach(c => {
+                ctx.save();
+                ctx.translate(c.x, c.y);
+                ctx.rotate(c.rot);
+                ctx.fillStyle = c.color;
+                ctx.fillRect(-c.size / 2, -c.size / 4, c.size, c.size / 2);
+                ctx.restore();
+            });
+        }
+
+        function drawReloadScene() {
+            const r = gameState.reload;
+            if (!r) return;
+            const pose = getReloadPose(r.timer);
+            const drawW = pose.baseW * pose.scale;
+            const drawH = pose.baseH * pose.scale;
+
+            ctx.save();
+
+            // Oscurecimiento sobre la escena congelada
+            const bgAlpha = 0.65 * Math.min(1, r.timer * 3.5) * pose.alpha;
+            ctx.fillStyle = `rgba(20, 18, 16, ${bgAlpha})`;
+            ctx.fillRect(0, 0, W, H);
+
+            // Reflector cálido detrás del repartidor de cajas
+            const spot = ctx.createRadialGradient(
+                pose.x,
+                pose.footY - drawH * 0.48,
+                drawH * 0.08,
+                pose.x,
+                pose.footY - drawH * 0.45,
+                drawH * 0.72
+            );
+            spot.addColorStop(0, `rgba(245, 158, 11, ${0.4 * pose.alpha})`);
+            spot.addColorStop(0.55, `rgba(22, 163, 74, ${0.15 * pose.alpha})`);
+            spot.addColorStop(1, 'rgba(20, 18, 16, 0)');
+            ctx.fillStyle = spot;
+            ctx.fillRect(0, 0, W, H);
+
+            // Sombra de contacto en el suelo (se achica un poco en cada paso)
+            const shadowScale = Math.max(0.65, 1 - pose.bob / 90);
+            ctx.fillStyle = `rgba(0, 0, 0, ${0.52 * pose.alpha})`;
+            ctx.beginPath();
+            ctx.ellipse(
+                pose.x,
+                pose.footY - 4,
+                Math.max(24, drawW * 0.34 * shadowScale),
+                Math.max(7, drawH * 0.042 * shadowScale),
+                0,
+                0,
+                Math.PI * 2
+            );
+            ctx.fill();
+
+            // Polvo de las pisadas
+            r.dust.forEach(d => {
+                const a = Math.max(0, d.life / d.maxLife) * 0.55 * pose.alpha;
+                ctx.fillStyle = `rgba(226, 210, 185, ${a})`;
+                ctx.beginPath();
+                ctx.arc(d.x, d.y, d.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // Personaje que camina (anclado en los pies para efecto realista de pisada)
+            ctx.save();
+            ctx.globalAlpha = pose.alpha;
+            ctx.translate(pose.x, pose.footY - pose.bob);
+            ctx.rotate(pose.tilt);
+            ctx.scale(pose.squashX, pose.squashY);
+
+            if (imageLoaded.reloader && images.reloader.naturalWidth > 0) {
+                ctx.shadowColor = 'rgba(250, 204, 21, 0.45)';
+                ctx.shadowBlur = 18;
+                ctx.drawImage(images.reloader, -drawW / 2, -drawH, drawW, drawH);
+            } else {
+                // Respaldo visual si aún no está recursos/recarga.png
+                ctx.fillStyle = '#EA580C';
+                ctx.beginPath();
+                ctx.roundRect(-drawW * 0.36, -drawH * 0.78, drawW * 0.72, drawH * 0.74, 22);
+                ctx.fill();
+                ctx.fillStyle = '#DC2626';
+                ctx.fillRect(-drawW * 0.46, -drawH * 0.48, drawW * 0.92, drawH * 0.16);
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = `bold ${Math.max(14, Math.round(drawW * 0.11))}px "Russo One", sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.fillText('RECARGA', 0, -drawH * 0.38);
+            }
+            ctx.restore();
+
+            // Destellos dorados al entregar las 30 balas
+            r.sparkles.forEach(s => {
+                const a = Math.max(0, s.life / s.maxLife);
+                ctx.fillStyle = s.color;
+                ctx.globalAlpha = a;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.globalAlpha = 1;
+
+            // Letrero superior de estado de recarga
+            const fontSize = Math.max(18, Math.min(34, Math.round(W * 0.042)));
+            const bannerText = r.delivered
+                ? '+30 BALAS RECARGADAS'
+                : 'SIN BALAS - TRAYENDO RECARGA...';
+            const bannerColor = r.delivered ? '#4ADE80' : '#FACC15';
+
+            ctx.save();
+            ctx.globalAlpha = pose.alpha;
+            ctx.font = `bold ${fontSize}px "Russo One", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.lineWidth = 6;
+            ctx.strokeStyle = '#141210';
+            ctx.strokeText(bannerText, W * 0.5, Math.max(46, H * 0.12));
+            ctx.fillStyle = bannerColor;
+            ctx.fillText(bannerText, W * 0.5, Math.max(46, H * 0.12));
+
+            // Subtítulo de pausa
+            const subSize = Math.max(12, Math.round(fontSize * 0.48));
+            ctx.font = `bold ${subSize}px "Inter", sans-serif`;
+            ctx.lineWidth = 4;
+            ctx.strokeText('JUEGO EN PAUSA', W * 0.5, Math.max(70, H * 0.12 + fontSize * 0.85));
+            ctx.fillStyle = '#E7E5E4';
+            ctx.fillText('JUEGO EN PAUSA', W * 0.5, Math.max(70, H * 0.12 + fontSize * 0.85));
+            ctx.restore();
+
+            ctx.restore();
+        }
+
+        function draw() {
+            ctx.save();
+
+            // Vibración de pantalla al recibir daño
+            if (gameState.screenShake > 0) {
+                const sx = (Math.random() - 0.5) * gameState.screenShake;
+                const sy = (Math.random() - 0.5) * gameState.screenShake;
+                ctx.translate(sx, sy);
+            }
+
+            drawBackground();
+
+            if (gameState.status === 'playing' || gameState.status === 'reloading' || gameState.status === 'defeat') {
+                drawBullets();
+                drawPlayerAndWeapon();
+                drawBoss();
+            }
+
+            drawEffects();
+
+            if (gameState.status === 'reloading') {
+                drawReloadScene();
+            }
+
+            ctx.restore();
+        }
+
+        // ==========================================
+        // 10. CONTROLES E INTERACCIÓN
+        // ==========================================
+        function updatePointerCoords(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) return;
+            pointer.x = ((clientX - rect.left) / rect.width) * W;
+            pointer.y = ((clientY - rect.top) / rect.height) * H;
+        }
+
+        canvas.addEventListener('pointerdown', (e) => {
+            if (gameState.status !== 'playing') return;
+            sound.init();
+            pointer.active = true;
+            pointer.down = true;
+            updatePointerCoords(e.clientX, e.clientY);
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+            pointer.active = true;
+            updatePointerCoords(e.clientX, e.clientY);
+        });
+
+        window.addEventListener('keydown', (e) => {
+            keys[e.code] = true;
+            if (e.code === 'Space' && (gameState.status === 'playing' || gameState.status === 'reloading')) {
+                e.preventDefault();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            keys[e.code] = false;
+        });
+
+        window.addEventListener('blur', () => {
+            Object.keys(keys).forEach(code => {
+                keys[code] = false;
+            });
+            pointer.down = false;
+        });
+
+        window.addEventListener('pointerup', () => {
+            pointer.down = false;
+        });
+
+        canvas.addEventListener('pointerleave', () => {
+            pointer.active = false;
+            pointer.down = false;
+        });
+
+        // Botones de pantallas
+        btnStart.addEventListener('click', () => {
+            sound.init();
+            resetGame();
+        });
+
+        btnRetry.addEventListener('click', () => {
+            sound.init();
+            resetGame();
+        });
+
+        btnPlayAgain.addEventListener('click', () => {
+            sound.init();
+            resetGame();
+        });
+
+        btnRestartQuick.addEventListener('click', () => {
+            sound.init();
+            resetGame();
+        });
+
+        // Toggle Auto-disparo
+        btnAutofire.addEventListener('click', () => {
+            gameState.autoFire = !gameState.autoFire;
+            autofireLabel.textContent = gameState.autoFire ? 'ON' : 'OFF';
+            btnAutofire.className = gameState.autoFire
+                ? 'btn-arcade px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 border border-emerald-400 text-xs sm:text-sm font-bold text-white cursor-pointer'
+                : 'btn-arcade px-4 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-600 text-xs sm:text-sm font-bold text-stone-200 cursor-pointer';
+        });
+
+        // Toggle Sonido
+        btnSound.addEventListener('click', () => {
+            sound.init();
+            const muted = sound.toggleMute();
+            soundLabel.textContent = muted ? 'Sonido: OFF' : 'Sonido: ON';
+            btnSound.className = muted
+                ? 'btn-arcade px-4 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-600 text-xs sm:text-sm font-bold text-stone-400 cursor-pointer'
+                : 'btn-arcade px-4 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 border border-amber-500/60 text-xs sm:text-sm font-bold text-amber-300 cursor-pointer';
+        });
+
+        // Toggle Sonido
+        btnSound.addEventListener('click', () => {
+            sound.init();
+            const muted = sound.toggleMute();
+            soundIcon.textContent = muted ? '🔇' : '🔊';
+        });
+
+        // ==========================================
+        // 11. BUCLE PRINCIPAL (GAME LOOP)
+        // ==========================================
+        let lastTime = performance.now();
+
+        function gameLoop(now) {
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+
+            update(dt);
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Inicialización
+        resizeCanvas();
+        initBackground();
+        requestAnimationFrame(gameLoop);
+    </script>
+</body>
+</html>
